@@ -20,7 +20,22 @@ function el(tag, classe, texte) {
   return e;
 }
 
-const LOGO = 'logo-anthologie.png'; // dans illustrations/, sur fond noir (pied du I remonté au niveau du G)
+// Dans illustrations/, sur fond noir (pied du I remonté au niveau du G). Version allégée (1024 px, 60 Ko) de logo-anthologie.png :
+// le PNG (1,4 Mo) mettait 1 à 2 s à s'afficher au dos des cartes qui sortent du booster.
+const LOGO = 'logo-anthologie.webp';
+let SRC_LOGO = 'illustrations/' + encodeURIComponent(LOGO);
+// Chargé et décodé dès l'arrivée de la page, puis gardé en mémoire (adresse blob:, jamais revérifiée auprès du serveur) :
+// chaque verso l'affiche aussitôt. L'image décodée reste référencée (logoPret) pour ne pas être libérée.
+let logoPret = null;
+/** Promesse résolue quand le logo du verso est prêt à s'afficher (jamais en échec : à défaut, l'adresse normale) */
+export const logoCharge = typeof Image === 'undefined' ? Promise.resolve() : fetch(SRC_LOGO).then(r => r.ok ? r.blob() : Promise.reject())
+  .then(async blob => {
+    const src = URL.createObjectURL(blob);
+    const img = Object.assign(new Image(), { src });
+    await img.decode();
+    logoPret = img;
+    SRC_LOGO = src;
+  }).catch(() => {});
 
 const NACRE =['#ffffff', '#ffffff', '#e4d4ff', '#c9f1ff', '#ffe3f1'];
 const PAILLETTES_OR = ['#ffffff', '#fff6c8', '#ffe27a'];
@@ -169,7 +184,7 @@ export function verso({ largeur = 300, nomJeu = 'Cartes de la commu' } = {}) {
   c.style.setProperty('--w', largeur + 'px');
   const inn = el('div', 'in');
   const logo = el('img', 'logo');
-  logo.src = 'illustrations/' + encodeURIComponent(LOGO);
+  logo.src = SRC_LOGO;
   logo.alt = nomJeu;
   inn.append(logo, el('div', 'signature', '@anthodurire'), el('div', 'balayage'));
   c.appendChild(inn);
