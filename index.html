@@ -74,7 +74,7 @@
   // Galerie publique (galerie-publique.mjs) : données figées dans cartes.json, cartes cachées marquées « masquee »
   const PUBLIQUE = !!document.querySelector('meta[name="galerie"][content="publique"]');
   if (PUBLIQUE) document.body.classList.add('publique');
-  const d = await fetch(PUBLIQUE ? 'cartes.json' : '/api/cartes').then(r => r.json());
+  const d = await fetch(PUBLIQUE ? 'cartes.json' : '/api/cartes', { cache: 'no-cache' }) // GitHub Pages garde cartes.json 10 min en cache : on revérifie à chaque visite.then(r => r.json());
   const total = d.cartes.length;
   // ?id=antho,fart : seulement ces cartes ; ?largeur=360 : taille des cartes ;
   // ?graine=1 : étoiles placées toujours pareil (captures image par image)
