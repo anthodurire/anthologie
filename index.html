@@ -36,6 +36,12 @@
   /* Galerie publique (GitHub Pages) : sans les filtres internes */
   body.publique #fVisuel, body.publique #fTexte { display:none; }
   .carte-masquee { cursor:default; }
+  /* « NEW ! » : carte découverte au dernier live (ou depuis la dernière visite), même pastille que l'ouverture des boosters */
+  .case { position:relative; }
+  .case .nouvelle { position:absolute; top:-13px; left:50%; translate:-50% 0; z-index:3; padding:3px 11px; border-radius:20px;
+    font:800 15px/1.2 system-ui, sans-serif; letter-spacing:.06em; color:#1b1306; white-space:nowrap; pointer-events:none;
+    background:linear-gradient(180deg,#fff1c2,#f5d27a 50%,#c79a3a); box-shadow:0 2px 10px rgba(0,0,0,.5), 0 0 14px rgba(245,210,122,.55); }
+  body.allegee .case .nouvelle { top:67px; } /* la case a alors 80 px de marge intérieure au-dessus de la carte */
   /* Cartes hors de l'écran : ni dessinées ni animées (sinon toute la page est redessinée à chaque image et ça saccade).
      Activé une fois les textes mesurés ; padding/marge négative pour ne pas couper le halo des cartes. */
   body.allegee .case { content-visibility:auto; contain-intrinsic-size:auto 400px auto 540px;
@@ -56,7 +62,7 @@
     <input id="fJoueur" list="joueurs" placeholder="Pseudo Twitch" aria-label="Voir la collection d'un joueur" autocomplete="off">
     <datalist id="joueurs"></datalist>
     <select id="fPossede" aria-label="Cartes possédées" hidden><option value="">Ses cartes</option><option value="s">Ses cartes S</option><option value="non">Cartes manquantes</option><option value="toutes">Toutes les cartes</option></select>
-    <select id="fDecouverte" aria-label="Cartes découvertes" hidden><option value="">Découvertes ou non</option><option value="oui">Cartes découvertes</option><option value="non">À découvrir</option></select>
+    <select id="fDecouverte" aria-label="Cartes découvertes" hidden><option value="">Découvertes ou non</option><option value="oui">Cartes découvertes</option><option value="non">À découvrir</option><option value="new">🆕 Nouvelles</option></select>
     <select id="fCategorie" aria-label="Catégorie"></select>
     <select id="fRarete" aria-label="Rareté"></select>
     <select id="fFamille" aria-label="Famille"></select>
@@ -77,6 +83,14 @@
   // GitHub Pages garde cartes.json 10 min en cache : on revérifie à chaque visite
   const d = await fetch(PUBLIQUE ? 'cartes.json' : '/api/cartes', { cache: 'no-cache' }).then(r => r.json());
   const total = d.cartes.length;
+  // Badge « NEW ! » : cartes découvertes le jour du dernier live où une carte a été découverte, ou depuis la dernière visite
+  // (gardée dans le navigateur). Dates de découverte : decouvertes.json (galerie publique) ou /api/decouvertes.
+  const decouvertes = await fetch(PUBLIQUE ? 'decouvertes.json' : '/api/decouvertes', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+  const derniere = Math.max(0, ...Object.values(decouvertes));
+  const jour = t => new Date(t).toLocaleDateString('fr-FR');
+  let visite = 0;
+  try { visite = Number(localStorage.getItem('anthologie-visite')) || 0; localStorage.setItem('anthologie-visite', String(Date.now())); } catch {}
+  const estNouvelle = c => !c.masquee && !!decouvertes[c.id] && (jour(decouvertes[c.id]) === jour(derniere) || (visite && decouvertes[c.id] > visite));
   // ?id=antho,fart : seulement ces cartes ; ?largeur=360 : taille des cartes ;
   // ?graine=1 : étoiles placées toujours pareil (captures image par image)
   const params = new URLSearchParams(location.search);
@@ -169,6 +183,7 @@
         menuClicDroit(r, vue, { agrandir: ouvrir }); // clic droit : copier la carte entière (image faite d'avance)
       }
       e.append(r, b, noms);
+      if (estNouvelle(c)) { const n = document.createElement('div'); n.className = 'nouvelle'; n.textContent = 'NEW !'; e.appendChild(n); }
       grille.appendChild(e);
       return { c, e };
     });
@@ -203,6 +218,9 @@
   $('fDecouverte').hidden = !nbMasquees;
   $('fDecouverte').options[1].textContent = `Cartes découvertes (${d.cartes.length - nbMasquees})`;
   $('fDecouverte').options[2].textContent = `À découvrir (${nbMasquees})`;
+  const nbNouvelles = toutes.filter(estNouvelle).length;
+  $('fDecouverte').options[3].textContent = `🆕 Nouvelles (${nbNouvelles})`;
+  $('fDecouverte').options[3].hidden = !nbNouvelles;
   if (moi && !nbMoi) $('fPossede').value = 'toutes';
   const CHAMPS = { categorie: 'fCategorie', rarete: 'fRarete', famille: 'fFamille', visuel: 'fVisuel', texte: 'fTexte', possede: 'fPossede', decouverte: 'fDecouverte' };
   for (const [k, id] of Object.entries(CHAMPS)) if (params.get(k)) $(id).value = params.get(k);
@@ -213,7 +231,7 @@
     const garder = c => (!f.categorie || c.categorie === f.categorie) && (!f.rarete || c.rarete === f.rarete)
       && (!f.famille || (f.famille === '-' ? !c.famille : c.famille === f.famille))
       && (!f.visuel || (f.visuel === 'avec') === !!c.illustration)
-      && (!f.decouverte || (f.decouverte === 'oui') === !c.masquee)
+      && (!f.decouverte || (f.decouverte === 'new' ? estNouvelle(c) : (f.decouverte === 'oui') === !c.masquee))
       && (!moi || f.possede === 'toutes' || (f.possede === 's' ? !!moi.cartes[c.id] && moi.s.has(c.id) : (f.possede === 'non') === !moi.cartes[c.id]));
     let n = 0;
     for (const s of sections) {
