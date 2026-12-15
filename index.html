@@ -128,6 +128,7 @@
   document.getElementById('resume').innerHTML = moi
     ? (nbMoi ? `<b>${nbMoi} / ${d.cartes.length}</b> cartes` + (nbS ? ` · ✨ ${nbS} en version S` : '') + (nbSecretes ? ` · 🏆 ${nbSecretes} carte${nbSecretes > 1 ? 's' : ''} secrète${nbSecretes > 1 ? 's' : ''}` : '')
         : `${echapper(moi.pseudo)} n'a pas encore de carte (la galerie est mise à jour à la fin de chaque live)`)
+      + (d.vitrine && nbMoi >= 5 ? ` · <a href="${PUBLIQUE ? 'vitrine.html' : '/vitrine'}?j=${encodeURIComponent(moi.pseudo)}">✨ Créer sa vitrine</a>` : '')
       + ` · <a href="${location.pathname}">Toutes les cartes</a>`
     : `Saison ${d.saison} · ${d.cartes.length} cartes`
       + (nbMasquees ? ` · <b>${d.cartes.length - nbMasquees}</b> découverte${d.cartes.length - nbMasquees > 1 ? 's' : ''}` : '')
