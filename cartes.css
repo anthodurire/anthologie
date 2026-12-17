@@ -317,6 +317,10 @@
 .loupe-etiquette.bas { top:auto; bottom:-1.1em; }
 .loupe-etiquette.nouvelle { color:#1b1306; background:linear-gradient(180deg,#fff1c2,#f5d27a 50%,#c79a3a);
   border:2px solid #6e4c14; box-shadow:0 2px 8px rgba(0,0,0,.5), 0 0 12px rgba(245,210,122,.6); }
+.loupe-etiquette.premiere { color:#ffe27a; background:linear-gradient(110deg,#1a0f3d 35%,#6b4bd6 50%,#1a0f3d 65%) 0 0 / 250% 100%, #1a0f3d;
+  border:2px solid #ffe27a; text-shadow:0 0 6px rgba(255,226,122,.8); box-shadow:0 0 14px rgba(255,226,122,.85), 0 0 26px rgba(107,75,214,.7);
+  animation:loupe-premiere 2.2s linear infinite; }
+@keyframes loupe-premiere { from { background-position:100% 0; } to { background-position:-150% 0; } }
 .loupe-etiquette.doublon { color:#e8e0f7; background:#2a2238; border:2px solid #6b5a8e; box-shadow:0 2px 8px rgba(0,0,0,.5); }
 .loupe-etiquette.signee { color:#1b1306; font-style:italic; background:linear-gradient(180deg,#fffbe6,#f5d27a 45%,#b8862d); border:2px solid #fff3c4;
   box-shadow:0 0 16px rgba(245,210,122,.95), 0 0 30px rgba(255,255,255,.45), 0 2px 8px rgba(0,0,0,.5); }
