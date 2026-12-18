@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta name="galerie" content="publique">
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>%F0%9F%83%8F</text></svg>">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vitrine</title>
+<link rel="stylesheet" href="cartes.css">
+<style>
+  /* Vitrine d'un joueur : il choisit 5 de ses cartes et un titre, puis récupère une IMAGE (télécharger, copier, partager sur mobile).
+     Deux formats : horizontal 1920 × 1080 (podium, la 1re carte choisie au centre) et vertical 1080 × 1920 (3 + 2, stories).
+     L'image est composée dans un canvas à partir des images des cartes (cartes-images/, faites par le serveur).
+     Les choix sont gardés dans l'adresse (vitrine.html?j=pseudo&c=id1,…&t=Titre) : on retrouve sa vitrine en rouvrant la page. */
+  * { box-sizing:border-box; }
+  body { margin:0; padding:20px 14px 48px; background:#14111c; color:#f3eefc; font-family:system-ui, -apple-system, "Segoe UI", sans-serif; }
+  [hidden] { display:none !important; }
+  a { color:#c9b6ff; }
+  .btn { background:#352c4a; color:#f3eefc; border:none; border-radius:8px; padding:9px 14px; font:600 14px system-ui, sans-serif; cursor:pointer; text-decoration:none; display:inline-block; }
+  .btn.rose { background:#e0569b; }
+  .btn:disabled { opacity:.45; cursor:default; }
+
+  /* ---- La vitrine ---- */
+  .vitrine { position:relative; margin:0 auto; text-align:center; border-radius:18px; border:1px solid #2c2540; overflow:hidden;
+    background:radial-gradient(ellipse 50% 55% at 50% 58%, rgba(255,207,74,.15), transparent 70%), #1a1625; }
+  .vitrine h1 { margin:0; font:800 44px/1.05 "Barlow Condensed", system-ui, sans-serif; letter-spacing:.02em; overflow-wrap:anywhere; }
+  .vitrine .par { color:#a99cc2; font-size:14px; margin:6px 0 0; }
+  .vitrine .rangee { display:flex; justify-content:center; align-items:center; }
+  .vitrine .place { position:relative; }
+  .vitrine .place.vedette { filter:drop-shadow(0 0 22px rgba(255,207,74,.45)); z-index:2; }
+  .vitrine .place.vide-place { border:1.5px dashed #4b4064; border-radius:12px; display:grid; place-items:center; color:#4b4064; font-size:30px; }
+  .vitrine .signature { color:#7d7196; font:600 13px system-ui, sans-serif; letter-spacing:.04em; }
+  /* Horizontal : podium, la vedette au centre, les bords inclinés */
+  .vitrine.horizontal { max-width:1100px; padding:34px 20px 22px; }
+  .vitrine.horizontal .rangee { gap:var(--ecart); margin:28px 0 22px; }
+  .vitrine.horizontal .place.bord { transform:translateY(-8px) rotate(var(--r)); }
+  /* Vertical (mobile, stories) : vedette au milieu de la 1re rangée, 2 cartes en dessous */
+  .vitrine.vertical { max-width:440px; padding:26px 14px 18px; background:radial-gradient(ellipse 70% 40% at 50% 38%, rgba(255,207,74,.15), transparent 70%), linear-gradient(170deg, #2a2140, #14111c 65%); }
+  .vitrine.vertical h1 { font-size:36px; }
+  .vitrine.vertical .rangee { gap:var(--ecart); margin-top:var(--ecart); }
+  .vitrine.vertical .rangee:first-of-type { margin-top:20px; }
+  .vitrine.vertical .signature { margin-top:18px; }
+
+  .actions { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:18px auto 0; max-width:1100px; }
+  .format { display:inline-flex; background:#1f1a2c; border:1px solid #352c4a; border-radius:9px; padding:2px; }
+  .format button { background:none; border:none; color:#a99cc2; padding:7px 12px; border-radius:7px; font:600 14px system-ui, sans-serif; cursor:pointer; }
+  .format button.actif { background:#352c4a; color:#f3eefc; }
+  .message { text-align:center; color:#a99cc2; margin:60px auto; max-width:520px; line-height:1.5; }
+  .copie-ok { position:fixed; left:50%; bottom:24px; translate:-50% 0; background:#e0569b; color:#fff; padding:10px 18px; border-radius:10px; font-weight:600; z-index:50; }
+
+  /* ---- Éditeur ---- */
+  .editeur { max-width:1100px; margin:0 auto 22px; display:flex; flex-wrap:wrap; gap:12px; align-items:end; background:#1f1a2c; border:1px solid #2c2540; border-radius:14px; padding:14px; }
+  .editeur h2 { width:100%; margin:0; font:800 28px/1 "Barlow Condensed", system-ui, sans-serif; }
+  .editeur label { flex:1 1 240px; font-size:13px; color:#a99cc2; }
+  .editeur input { display:block; width:100%; margin-top:4px; background:#14111c; color:#f3eefc; border:1px solid #352c4a; border-radius:8px; padding:9px; font-size:16px; }
+  .editeur .aide { width:100%; font-size:13px; color:#a99cc2; }
+  .mes-cartes h2 { max-width:1100px; margin:34px auto 6px; font-size:18px; text-align:center; }
+  .mes-cartes .aide { text-align:center; color:#a99cc2; font-size:13px; margin-bottom:16px; }
+  .grille { display:flex; flex-wrap:wrap; gap:16px; justify-content:center; max-width:1200px; margin:0 auto; }
+  .choix { position:relative; cursor:pointer; border-radius:12px; }
+  .choix .carte { pointer-events:none; }
+  .choix.pris { outline:3px solid #e0569b; outline-offset:4px; }
+  .choix .rang { position:absolute; top:-10px; right:-10px; z-index:5; width:28px; height:28px; border-radius:50%; background:#e0569b; color:#fff;
+    font:800 15px/28px system-ui, sans-serif; text-align:center; box-shadow:0 2px 8px rgba(0,0,0,.5); }
+  .choix.plein:not(.pris) { opacity:.45; }
+  /* Beaucoup de cartes : seule celle sous la souris s'anime (sinon la page rame) */
+  .grille .carte:not(:hover), .grille .carte:not(:hover) *, .grille .carte:not(:hover) *::before, .grille .carte:not(:hover) *::after
+    { animation-play-state:paused !important; }
+</style>
+</head>
+<body>
+  <div class="editeur" id="editeur" hidden>
+    <h2>Ma vitrine</h2>
+    <label>Titre <input id="titreSaisi" maxlength="40" placeholder="Mes chouchous"></label>
+    <a class="btn" id="collection">← Sa collection</a>
+    <div class="aide" id="aideEdit"></div>
+  </div>
+  <div id="zone"></div>
+  <div class="actions" id="actions" hidden>
+    <div class="format" id="format"><button data-f="horizontal">▭ Horizontal</button><button data-f="vertical">▯ Vertical</button></div>
+    <button class="btn rose" id="telecharger">⬇️ Télécharger l'image</button>
+    <button class="btn rose" id="copierImage" hidden>📋 Copier l'image</button>
+    <button class="btn rose" id="partager" hidden>📤 Partager l'image</button>
+  </div>
+  <div class="message" id="message" hidden></div>
+  <section class="mes-cartes" id="mesCartes" hidden>
+    <h2 id="titreMes"></h2>
+    <div class="aide">Clique une carte pour l'ajouter ou la retirer. La 1re choisie est la vedette, au centre.</div>
+    <div class="grille" id="grille"></div>
+  </section>
+<script type="module">
+  import { recto } from './carte.js';
+  import { agrandir } from './loupe.js';
+  const PUBLIQUE = !!document.querySelector('meta[name="galerie"][content="publique"]');
+  const d = await fetch(PUBLIQUE ? 'cartes.json' : '/api/cartes', { cache: 'no-cache' }).then(r => r.json());
+  const total = d.cartes.length;
+  const $ = id => document.getElementById(id);
+  const PAGE = PUBLIQUE ? 'vitrine.html' : '/vitrine', GALERIE = PUBLIQUE ? './' : '/galerie';
+  const MAX = 5, ORDRE_RARETE = [...d.raretes].reverse();
+
+  // Le joueur et ses cartes (mêmes règles que sa collection : version S et version Signée si il les a)
+  const params = new URLSearchParams(location.search);
+  const demande = (params.get('j') || params.get('joueur') || '').trim().replace(/^@/, '');
+  let pseudo = demande;
+  const siennes = {}; // id → exemplaires
+  for (const [id, l] of Object.entries(d.possesseurs || {})) for (const [p, n] of l)
+    if (p.toLowerCase() === demande.toLowerCase()) { siennes[id] = n; pseudo = p; }
+  const aS = id => (d.versionsS?.[id] || []).some(p => p.toLowerCase() === demande.toLowerCase());
+  const aSignee = id => (d.signees?.[id] || []).some(p => p.toLowerCase() === demande.toLowerCase());
+  const parId = Object.fromEntries([...d.cartes, ...(d.secretes || [])].map(c => [c.id, c]));
+  const vue = id => ({ ...parId[id], versionS: aS(id), signee: aSignee(id) });
+  // Seules ses vraies cartes comptent (un lien trafiqué n'affiche rien d'autre), sans doublon, 5 au plus
+  // Sauvegarde dans le navigateur (par pseudo) : en revenant par la galerie (adresse sans cartes), on retrouve sa vitrine.
+  // Même appareil et même navigateur seulement. Une carte qu'il n'a plus (échange…) est simplement retirée.
+  const CLE = 'anthologie-vitrine-' + demande.toLowerCase();
+  let sauvee = {};
+  try { sauvee = JSON.parse(localStorage.getItem(CLE) || '{}') || {}; } catch {}
+  const depuisAdresse = !!params.get('c'); // une adresse avec des cartes (lien gardé) passe avant la sauvegarde
+  const idsVoulus = depuisAdresse ? (params.get('c') || '').split(',') : (Array.isArray(sauvee.c) ? sauvee.c : []);
+  let choix = [...new Set(idsVoulus.filter(id => siennes[id] && parId[id]))].slice(0, MAX);
+  let titre = String((depuisAdresse ? params.get('t') : sauvee.t) || '').trim().slice(0, 40);
+  let format = ['horizontal', 'vertical'].includes(sauvee.f) ? sauvee.f : innerWidth < 760 ? 'vertical' : 'horizontal';
+  const sauver = () => { try { localStorage.setItem(CLE, JSON.stringify({ c: choix, t: titre, f: format })); } catch {} };
+
+  const lien = () => {
+    const p = new URLSearchParams({ j: pseudo, c: choix.join(',') });
+    if (titre) p.set('t', titre);
+    return new URL(`${PAGE}?${p.toString().replace(/%2C/g, ',')}`, location.href).href;
+  };
+  const toast = t => { const e = document.createElement('div'); e.className = 'copie-ok'; e.textContent = t; document.body.appendChild(e); setTimeout(() => e.remove(), 2200); };
+  const titreAffiche = () => titre || `La vitrine de ${pseudo}`;
+
+  if (!demande) {
+    $('message').hidden = false;
+    $('message').innerHTML = `Pour créer ta vitrine, ouvre ta collection dans la <a href="${GALERIE}">galerie</a> (ton pseudo Twitch), puis « ✨ Créer ma vitrine ».`;
+    throw 0;
+  }
+  if (!Object.keys(siennes).length) {
+    $('message').hidden = false;
+    $('message').innerHTML = `${pseudo.replace(/[&<>"]/g, '')} n'a pas encore de carte (la galerie est mise à jour à la fin de chaque live). <a href="${GALERIE}">Voir la galerie</a>`;
+    throw 0;
+  }
+
+  // ---- Dessin de la vitrine ----
+  function dessiner() {
+    const zone = $('zone');
+    zone.innerHTML = '';
+    const v = document.createElement('section');
+    v.className = `vitrine ${format}`;
+    const h = document.createElement('h1'); h.textContent = titreAffiche();
+    const par = document.createElement('div'); par.className = 'par';
+    par.textContent = titre ? `vitrine de ${pseudo}` : `${Object.keys(siennes).length} carte${Object.keys(siennes).length > 1 ? 's' : ''} dans sa collection`;
+    v.append(h, par);
+    zone.appendChild(v);
+    // Largeur des cartes d'après la place disponible (la vedette est 1,3 fois plus grande)
+    const dispo = v.clientWidth - (format === 'horizontal' ? 40 : 28);
+    const place = (i, l) => {
+      const e = document.createElement('div'); e.className = 'place' + (i === 0 ? ' vedette' : '');
+      const id = choix[i];
+      if (!id) { e.classList.add('vide-place'); e.style.width = l + 'px'; e.style.height = Math.round(l * 1.4) + 'px'; e.textContent = '+'; return e; }
+      const c = recto(vue(id), { largeur: l, total });
+      c.classList.add('agrandissable');
+      c.onclick = () => agrandir(vue(id), c, { total, copie: true });
+      e.appendChild(c);
+      return e;
+    };
+    if (format === 'horizontal') {
+      const ecart = Math.max(10, Math.min(24, dispo / 45));
+      const l = Math.floor(Math.min(185, (dispo - 4 * ecart) / 5.3));
+      v.style.setProperty('--ecart', ecart + 'px');
+      const r = document.createElement('div'); r.className = 'rangee';
+      // ordre à l'écran : 4 · 2 · 1 (vedette) · 3 · 5
+      [3, 1, 0, 2, 4].forEach((i, k) => {
+        const e = place(i, i === 0 ? Math.round(l * 1.3) : l);
+        if (k === 0 || k === 4) { e.classList.add('bord'); e.style.setProperty('--r', k === 0 ? '-4deg' : '4deg'); }
+        r.appendChild(e);
+      });
+      v.appendChild(r);
+    } else {
+      const ecart = 10;
+      const l = Math.floor(Math.min(150, (dispo - 2 * ecart) / 3.3));
+      v.style.setProperty('--ecart', ecart + 'px');
+      const r1 = document.createElement('div'); r1.className = 'rangee';
+      [1, 0, 2].forEach(i => r1.appendChild(place(i, i === 0 ? Math.round(l * 1.3) : l)));
+      const r2 = document.createElement('div'); r2.className = 'rangee';
+      [3, 4].forEach(i => r2.appendChild(place(i, l)));
+      v.append(r1, r2);
+    }
+    const s = document.createElement('div'); s.className = 'signature'; s.textContent = `${d.nomJeu} · twitch.tv/anthodurire`;
+    v.appendChild(s);
+    for (const b of $('format').children) b.classList.toggle('actif', b.dataset.f === format);
+  }
+  for (const b of $('format').children) b.onclick = () => { format = b.dataset.f; sauver(); dessiner(); };
+  let largeurVue = innerWidth;
+  addEventListener('resize', () => { if (Math.abs(innerWidth - largeurVue) > 40) { largeurVue = innerWidth; dessiner(); } });
+
+  // ---- L'image (canvas) : ce que le joueur partage ----
+  const chargerImage = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+  function rectArrondi(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+  async function fabriquerImage() {
+    const H = format === 'horizontal';
+    const LW = H ? 1920 : 1080, LH = H ? 1080 : 1920;
+    const cv = document.createElement('canvas'); cv.width = LW; cv.height = LH;
+    const ctx = cv.getContext('2d');
+    await Promise.all(['800 100px "Barlow Condensed"', '700 40px "Barlow Condensed"'].map(f => document.fonts.load(f).catch(() => {})));
+    // Fond : violet nuit, halo doré derrière les cartes, quelques étoiles
+    ctx.fillStyle = '#14111c'; ctx.fillRect(0, 0, LW, LH);
+    let g = ctx.createLinearGradient(0, 0, LW * .3, LH);
+    g.addColorStop(0, '#2a2140'); g.addColorStop(.7, '#14111c');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, LW, LH);
+    const cy = H ? 590 : 1000;
+    g = ctx.createRadialGradient(LW / 2, cy, 0, LW / 2, cy, H ? 760 : 820);
+    g.addColorStop(0, 'rgba(255,207,74,.22)'); g.addColorStop(1, 'rgba(255,207,74,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, LW, LH);
+    for (let i = 0; i < 90; i++) {
+      ctx.fillStyle = `rgba(255,255,255,${(.15 + Math.random() * .5).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(Math.random() * LW, Math.random() * LH, .6 + Math.random() * 1.6, 0, 7); ctx.fill();
+    }
+    // Titre (réduit s'il est long) et pseudo
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    let taille = H ? 104 : 110;
+    const police = t => `800 ${t}px "Barlow Condensed", system-ui, sans-serif`;
+    ctx.font = police(taille);
+    while (ctx.measureText(titreAffiche()).width > LW - 140 && taille > 40) ctx.font = police(--taille);
+    ctx.fillStyle = '#f3eefc'; ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 20;
+    const yTitre = H ? 150 : 340;
+    ctx.fillText(titreAffiche(), LW / 2, yTitre);
+    ctx.shadowBlur = 0;
+    ctx.font = `600 ${H ? 34 : 40}px system-ui, sans-serif`; ctx.fillStyle = '#a99cc2';
+    if (titre) ctx.fillText(`vitrine de ${pseudo}`, LW / 2, yTitre + (H ? 58 : 70));
+    // Cartes : image toute faite de la carte (version S si le joueur l'a)
+    const images = await Promise.all(choix.map(id => {
+      const c = parId[id], src = (aS(id) && c.imageS) || c.image;
+      return src ? chargerImage(src) : null;
+    }));
+    const poser = (i, cx, cyCarte, w, rot = 0) => {
+      const h = Math.round(w * 1.4), img = images[i];
+      ctx.save();
+      ctx.translate(cx, cyCarte); ctx.rotate(rot * Math.PI / 180);
+      if (i === 0) { ctx.shadowColor = 'rgba(255,207,74,.75)'; ctx.shadowBlur = 70; }
+      else { ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 18; }
+      if (img) ctx.drawImage(img, -w / 2, -h / 2, w, h);
+      else { // pas encore d'image pour cette carte : un cadre avec son nom
+        rectArrondi(ctx, -w / 2, -h / 2, w, h, w * .06); ctx.fillStyle = '#2a2140'; ctx.fill();
+        ctx.shadowColor = 'transparent'; ctx.fillStyle = '#f3eefc'; ctx.font = `800 ${Math.round(w / 8)}px "Barlow Condensed", sans-serif`;
+        ctx.fillText(parId[choix[i]].nom, 0, 0, w - 20);
+      }
+      ctx.restore();
+    };
+    if (H) { // 4 · 2 · 1 · 3 · 5, la vedette 1,3 fois plus grande, les bords inclinés
+      const w = 310, wv = 400, e = 36;
+      let x = (LW - (4 * w + wv + 4 * e)) / 2;
+      [3, 1, 0, 2, 4].forEach((i, k) => {
+        const l = i === 0 ? wv : w;
+        poser(i, x + l / 2, cy + (k === 0 || k === 4 ? -12 : 0), l, k === 0 ? -4 : k === 4 ? 4 : 0);
+        x += l + e;
+      });
+    } else { // 2 · 1 · 3 puis 4 · 5
+      const w = 300, wv = 390, e = 22;
+      let x = (LW - (2 * w + wv + 2 * e)) / 2;
+      [1, 0, 2].forEach(i => { const l = i === 0 ? wv : w; poser(i, x + l / 2, 830, l); x += l + e; });
+      poser(3, LW / 2 - w / 2 - e / 2 - 20, 1420, w);
+      poser(4, LW / 2 + w / 2 + e / 2 + 20, 1420, w);
+    }
+    // Signature
+    ctx.font = `700 ${H ? 30 : 36}px "Barlow Condensed", system-ui, sans-serif`; ctx.fillStyle = '#8a7da6';
+    ctx.fillText(`${d.nomJeu.toUpperCase()} · twitch.tv/anthodurire`, LW / 2, LH - (H ? 50 : 150));
+    return new Promise(ok => cv.toBlob(ok, 'image/png'));
+  }
+  const nomFichier = () => `vitrine-${pseudo}-${format}.png`.replace(/[^\w.-]+/g, '-');
+  async function avecImage(bouton, action) {
+    const texte = bouton.textContent;
+    bouton.disabled = true; bouton.textContent = 'Préparation…';
+    try { await action(await fabriquerImage()); }
+    catch (e) { console.error(e); toast("Impossible de faire l'image, réessaie"); }
+    finally { bouton.disabled = choix.length < MAX; bouton.textContent = texte; }
+  }
+  $('telecharger').onclick = () => avecImage($('telecharger'), blob => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = nomFichier();
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
+  // Copier : ordinateur (presse-papiers d'images) ; Partager : téléphone (feuille de partage du système, avec le fichier)
+  const tactile = matchMedia('(pointer:coarse)').matches;
+  const peutPartager = !!navigator.canShare && navigator.canShare({ files: [new File([''], 'a.png', { type: 'image/png' })] });
+  $('partager').hidden = !(tactile && peutPartager);
+  $('copierImage').hidden = !(window.ClipboardItem && navigator.clipboard?.write) || !$('partager').hidden;
+  $('copierImage').onclick = () => {
+    // Safari exige que l'écriture parte tout de suite du clic : on lui passe la promesse de l'image
+    const b = $('copierImage'), texte = b.textContent;
+    b.disabled = true; b.textContent = 'Préparation…';
+    navigator.clipboard.write([new ClipboardItem({ 'image/png': fabriquerImage() })])
+      .then(() => toast('Image copiée ! Colle-la où tu veux (Ctrl + V)'))
+      .catch(e => { console.error(e); toast("Copie impossible ici : télécharge l'image"); })
+      .finally(() => { b.disabled = choix.length < MAX; b.textContent = texte; });
+  };
+  $('partager').onclick = () => avecImage($('partager'), async blob => {
+    try { await navigator.share({ files: [new File([blob], nomFichier(), { type: 'image/png' })], title: titreAffiche() }); }
+    catch (e) { if (e.name !== 'AbortError') throw e; }
+  });
+
+  // ---- Éditeur : ses cartes, rareté la plus haute d'abord ----
+  {
+    document.title = `Ma vitrine · ${d.nomJeu}`;
+    $('editeur').hidden = $('mesCartes').hidden = $('actions').hidden = false;
+    $('collection').href = `${GALERIE}?joueur=${encodeURIComponent(pseudo)}`;
+    $('titreSaisi').value = titre;
+    $('titreSaisi').placeholder = `La vitrine de ${pseudo}`;
+    const ids = Object.keys(siennes).filter(id => parId[id])
+      .sort((a, b) => (ORDRE_RARETE.indexOf(parId[a].rarete) + (parId[a].secrete ? -0.5 : 0)) - (ORDRE_RARETE.indexOf(parId[b].rarete) + (parId[b].secrete ? -0.5 : 0))
+        || (parId[a].numero || 0) - (parId[b].numero || 0));
+    $('titreMes').textContent = `Les cartes de ${pseudo} (${ids.length})`;
+    const lm = innerWidth < 600 ? Math.floor((innerWidth - 28 - 2 * 16) / 3) : 150;
+    const cases = ids.map(id => {
+      const e = document.createElement('div'); e.className = 'choix';
+      e.appendChild(recto(vue(id), { largeur: lm, total }));
+      e.onclick = () => {
+        if (choix.includes(id)) choix = choix.filter(x => x !== id);
+        else if (choix.length < MAX) choix.push(id);
+        else return toast('5 cartes au maximum : retires-en une d\'abord');
+        majEdition();
+      };
+      $('grille').appendChild(e);
+      return { id, e };
+    });
+    function majEdition() {
+      for (const { id, e } of cases) {
+        const n = choix.indexOf(id);
+        e.classList.toggle('pris', n >= 0);
+        e.classList.toggle('plein', choix.length >= MAX);
+        e.querySelector('.rang')?.remove();
+        if (n >= 0) e.insertAdjacentHTML('beforeend', `<span class="rang">${n === 0 ? '★' : n + 1}</span>`);
+      }
+      const ok = choix.length === MAX;
+      for (const b of ['telecharger', 'copierImage', 'partager']) $(b).disabled = !ok;
+      $('aideEdit').textContent = ok ? "Prête ! Choisis le format sous l'aperçu, puis récupère l'image pour la partager."
+        : `${choix.length} / ${MAX} cartes choisies`;
+      history.replaceState(null, '', lien());
+      sauver();
+      dessiner();
+    }
+    $('titreSaisi').oninput = () => { titre = $('titreSaisi').value.trim().slice(0, 40); majEdition(); };
+    majEdition();
+  }
+</script>
+</body>
+</html>
