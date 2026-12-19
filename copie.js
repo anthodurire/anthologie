@@ -1,11 +1,14 @@
 // Copier / enregistrer / partager une carte entière (cadre, titre, texte), pas seulement son illustration.
 // Les images des cartes sont photographiées à l'avance par Chrome à chaque mise à jour de la galerie publique
-// (galerie-publique.mjs) : carte.image (version de base) et carte.imageS (version S), en WebP.
+// (galerie-publique.mjs) : carte.image (version de base), carte.imageS (version S), carte.imageSig / imageSSig (Signée), en WebP.
 // Le presse-papiers et le partage veulent du PNG : la conversion se fait dans la page au moment voulu.
 import { peutEtreS } from './carte.js';
 
-/** Adresse de l'image de la carte telle qu'affichée (version S si c'est elle qui est montrée), ou null. */
-export const imageDe = carte => (carte.versionS && peutEtreS(carte) ? carte.imageS : carte.image) || null;
+/** Adresse de l'image de la carte telle qu'affichée (version S et/ou Signée si c'est elle qui est montrée), ou null. */
+export const imageDe = carte => {
+  const s = carte.versionS && peutEtreS(carte);
+  return (carte.signee && (s ? carte.imageSSig : carte.imageSig)) || (s ? carte.imageS : carte.image) || null;
+};
 
 const nomFichier = carte => `${String(carte.nom || 'carte').replace(/[\\/:*?"<>|]+/g, '').trim()}${carte.versionS && peutEtreS(carte) ? ' S' : ''} - ANTHOLOGIE.png`;
 

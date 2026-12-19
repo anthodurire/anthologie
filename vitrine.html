@@ -91,6 +91,7 @@
 <script type="module">
   import { recto } from './carte.js';
   import { agrandir } from './loupe.js';
+  import { imageDe } from './copie.js';
   const PUBLIQUE = !!document.querySelector('meta[name="galerie"][content="publique"]');
   const d = await fetch(PUBLIQUE ? 'cartes.json' : '/api/cartes', { cache: 'no-cache' }).then(r => r.json());
   const total = d.cartes.length;
@@ -228,9 +229,9 @@
     ctx.shadowBlur = 0;
     ctx.font = `600 ${H ? 34 : 40}px system-ui, sans-serif`; ctx.fillStyle = '#a99cc2';
     if (titre) ctx.fillText(`vitrine de ${pseudo}`, LW / 2, yTitre + (H ? 58 : 70));
-    // Cartes : image toute faite de la carte (version S si le joueur l'a)
+    // Cartes : image toute faite de la carte, telle que le joueur l'a (version S, version Signée)
     const images = await Promise.all(choix.map(id => {
-      const c = parId[id], src = (aS(id) && c.imageS) || c.image;
+      const src = imageDe(vue(id));
       return src ? chargerImage(src) : null;
     }));
     const poser = (i, cx, cyCarte, w, rot = 0) => {

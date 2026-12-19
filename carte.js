@@ -124,7 +124,7 @@ export function recto(carte, { largeur = 300, total = null, s = carte.versionS, 
   const img = el('div', 'img');
   if (carte.illustration) {
     const i = el('img');
-    i.src = 'illustrations/' + encodeURIComponent(carte.illustration);
+    i.src = 'illustrations/' + encodeURIComponent(carte.illustration) + (carte.versionVisuel ? '?v=' + carte.versionVisuel : '');
     i.alt = carte.nom;
     // Cadrage facultatif d'un visuel pas carré : { "zoom": 1.4, "x": 50, "y": 5 } (point fixe en %)
     if (carte.cadrage) {
